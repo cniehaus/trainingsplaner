@@ -54,7 +54,9 @@
   .werte label { font-size: .75rem; white-space: nowrap; overflow: hidden; text-overflow: clip; }
   .werte input::placeholder { font-size: .8rem; }
   .werte input { padding: 8px 2px; display: block; }
-  .werte > button { flex: 0 0 auto; }
+  .werte .saetze-knoepfe { flex: 0 0 auto; display: flex; gap: 4px; margin-bottom: 2px; }
+  .werte .saetze-knoepfe button { padding: 10px 11px; }
+  .werte .saetze-knoepfe button:disabled { opacity: .35; cursor: default; }
   .werte input { padding: 8px; text-align: center; }
   .werte .sep { width: 1px; align-self: stretch; background: var(--line); margin: 0 2px; }
   .ex .tools { display: flex; gap: 4px; }
@@ -313,11 +315,20 @@ function render() {
     const ph = istHalten(a) ? "Sek" : "Wdh";
     a.saetze.forEach((v, j) => {
       werte.append(feld(`Satz ${j + 1}`, v, "numeric", ph, "", x => { a.saetze[j] = x; }));
-      werte.lastChild.firstChild.textContent = `${j + 1}. Satz`;
+      werte.lastChild.firstChild.textContent = a.saetze.length > 3 ? `${j + 1}.` : `${j + 1}. Satz`;
     });
+    const minus = mk("−", "Letzten Satz entfernen", () => {
+      const letzter = a.saetze[a.saetze.length - 1];
+      if (a.saetze.length > 1 && (!letzter || confirm(`${a.saetze.length}. Satz (${letzter}) entfernen?`))) {
+        a.saetze.pop(); render();
+      }
+    });
+    minus.disabled = a.saetze.length <= 1;
     const plus = mk("+", "Satz hinzufügen", () => { a.saetze.push(""); render(); });
-    plus.style.marginBottom = "2px";
-    werte.append(plus);
+    const knoepfe = document.createElement("div");
+    knoepfe.className = "saetze-knoepfe";
+    knoepfe.append(minus, plus);
+    werte.append(knoepfe);
     card.append(head, werte);
     li.append(card);
   });
