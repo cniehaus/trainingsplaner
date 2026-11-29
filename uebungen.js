@@ -116,6 +116,15 @@ window.UEBUNGEN = {
       "gruppe": "Oberkörper"
     },
     {
+      "key": "schulterdruecken_kh",
+      "name": "Schulterdrücken mit Kurzhanteln, sitzend",
+      "geraet": "Kurzhanteln + FB90",
+      "ziel": "3 × 8–12",
+      "aufbau": "Lehne der FB90 senkrecht",
+      "kg": true,
+      "gruppe": "Oberkörper"
+    },
+    {
       "key": "rudern_brust",
       "name": "Brustgestütztes Rudern mit Kurzhanteln",
       "geraet": "Kurzhanteln + FB90",
@@ -221,6 +230,15 @@ window.UEBUNGEN = {
       "ziel": "2 × 10–15",
       "aufbau": "Ersatz für Kabel-Crunch",
       "kg": true,
+      "gruppe": "Rumpf"
+    },
+    {
+      "key": "situps",
+      "name": "Sit-ups",
+      "geraet": "",
+      "ziel": "2 × 10–15",
+      "aufbau": "Körpergewicht",
+      "kg": false,
       "gruppe": "Rumpf"
     },
     {
