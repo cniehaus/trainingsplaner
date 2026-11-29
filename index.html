@@ -206,14 +206,12 @@ function markdown() {
   const fm = ["---", `created: ${$("datum").value}`, `plan: ${$("plan").value}`,
               `abgeschlossen: ${$("fertig").checked}`, `dauer_min:${zahl($("dauer").value) ? " " + zahl($("dauer").value) : ""}`,
               "tags:", "  - training"];
-  const rows = ["| Übung | Gerät | Ziel | Start / Aufbau | Eigenschaften |", "|---|---|---|---|---|"];
   // Mehrfach gewählte Übungen teilen sich ein Property-Paar: Sätze werden angehängt,
   // abweichende Last je Satz als „Wdh@kg“ markiert.
   const keys = [...new Set(auswahl.map(a => a.key))];
   for (const key of keys) {
     const e = EX[key];
     const runden = auswahl.filter(a => a.key === key);
-    const a = runden[0];
     const basisKg = zahl(runden.find(r => zahl(r.kg))?.kg ?? "");
     const saetze = runden.flatMap(r => {
       const w = wdh(r);
@@ -224,27 +222,57 @@ function markdown() {
     if (e.kg) fm.push(`${key}_kg:${basisKg ? " " + basisKg : ""}`);
     const w = saetze.join("/");
     fm.push(`${key}_wdh:${w ? " " + yamlStr(w) : ""}`);
-    const props = (e.kg ? `\`${key}_kg\` · ` : "") + `\`${key}_wdh\``;
-    const n = (runden.some(r => r.haupt) ? `**${e.name}**` : e.name) + (runden.length > 1 ? ` (${runden.length} Runden)` : "");
-    rows.push(`| ${n} | ${e.geraet} | ${runden.map(r => r.ziel).join(" + ")} | ${a.aufbau} | ${props} |`);
   }
   fm.push("---");
-  const intro = auswahl.some(a => a.haupt) ? "Hauptübungen sind fett. " : "";
-  let body = `# ${titel()}\n\n[[Dashboards/Sport|Zum Dashboard]]\n\n${intro}` +
-`Alles wird in den **Eigenschaften** oben eingetragen, die Tabelle ist nur die Übersicht.
+
+  const fertig = $("fertig").checked;
+  const deKg = v => zahl(v) ? zahl(v).replace(".", ",") + " kg" : "–";
+  const satzText = r => {
+    const w = wdh(r);
+    if (!w) return "–";
+    const s = w.split("/");
+    return s.every(x => x === s[0]) ? `${s.length} × ${s[0]}` : s.join(" · ");
+  };
+  const zeilen = [];
+  if (fertig) {
+    zeilen.push("| # | Übung | kg | Sätze × Wdh. | Ziel |", "|---:|---|---:|---|---|");
+  } else {
+    zeilen.push("| # | Übung | kg | Sätze × Wdh. | Ziel | Eigenschaften |", "|---:|---|---:|---|---|---|");
+  }
+  auswahl.forEach((r, i) => {
+    const e = EX[r.key];
+    const runde = auswahl.slice(0, i + 1).filter(x => x.key === r.key).length;
+    const name = (r.haupt ? `**${e.name}**` : e.name) + (runde > 1 ? ` (${runde}. Runde)` : "");
+    const kg = e.kg ? deKg(r.kg) : "Körpergewicht";
+    let z = `| ${i + 1} | ${name} | ${kg} | ${satzText(r)} | ${r.ziel} |`;
+    if (!fertig) z += ` ${(e.kg ? `\`${r.key}_kg\` · ` : "") + `\`${r.key}_wdh\``} |`;
+    zeilen.push(z);
+  });
+
+  const [y, m, d] = $("datum").value.split("-");
+  const satzZahl = auswahl.reduce((n, r) => n + (wdh(r) ? wdh(r).split("/").length : 0), 0);
+  const gemacht = auswahl.filter(r => wdh(r)).length;
+  const plan = $("plan").value;
+  const kopf = [`**${d}.${m}.${y}**`, D.plaene[plan] ? `Plan ${plan}` : "freies Training",
+    `${gemacht} Übungen`, `${satzZahl} Sätze`];
+  if (zahl($("dauer").value)) kopf.push(`${zahl($("dauer").value)} min`);
+  const gruppen = D.gruppen.filter(g => auswahl.some(r => EX[r.key].gruppe === g && wdh(r)));
+
+  let body = `# ${titel()}\n\n${kopf.join(" · ")}\n`;
+  if (gruppen.length) body += `Muskelgruppen: ${gruppen.join(", ")}\n`;
+  body += `\n[[Dashboards/Sport|Zum Dashboard]]\n\n`;
+  if (!fertig) {
+    body += (auswahl.some(r => r.haupt) ? "Hauptübungen sind fett. " : "") +
+`Werte für das Dashboard in den **Eigenschaften** oben eintragen – die Tabelle unten wird nur vom Trainingsplaner befüllt.
 
 - \`…_kg\`: Last als Zahl mit Punkt (\`28.7\`). Kurzhanteln pro Hand, Langhantel inklusive Stange, Körpergewicht \`0\`.
 - \`…_wdh\`: Wiederholungen je Satz mit \`/\` getrennt, z. B. \`10/10/9\`, \`L10/R9\` oder bei Halteübungen \`30s/25s\`. Abweichende Last: \`10@16/8\`.
-- Nicht gemachte Übungen und nicht genutzte Alternativen leer lassen – leer heißt „nicht gemacht“.
+- Nicht gemachte Übungen leer lassen – leer heißt „nicht gemacht“.
 
-${rows.join("\n")}
-
-## Notizen
-
-- Tagesform und Anstrengung
-- Anpassung fürs nächste Mal
 `;
-  for (const a of auswahl) if (D.hinweise[a.key]) body += `\n${D.hinweise[a.key]}\n`;
+  }
+  body += `## Übungen\n\n${zeilen.join("\n")}\n\n## Notizen\n\n- Tagesform und Anstrengung\n- Anpassung fürs nächste Mal\n`;
+  if (!fertig) for (const k of new Set(auswahl.map(r => r.key))) if (D.hinweise[k]) body += `\n${D.hinweise[k]}\n`;
   return fm.join("\n") + "\n" + body;
 }
 
