@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trainingsbogen</title>
+<style>
+  @page { size: A4 portrait; margin: 9mm 10mm; }
+  * { box-sizing: border-box; }
+  html { background: #888; }
+  body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, Helvetica, Arial, sans-serif;
+    color: #111; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .blatt { width: 190mm; height: 279mm; margin: 10mm auto; background: #fff; padding: 0;
+    display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 2px 12px rgba(0,0,0,.3); }
+  @media screen { .blatt { padding: 9mm 10mm; width: 210mm; height: 297mm; } }
+  @media print { html { background: #fff; } .blatt { margin: 0; box-shadow: none; } .hinweis { display: none; } }
+
+  .kopf { display: grid; grid-template-columns: 1fr auto; gap: 3mm 8mm; align-items: center; }
+  .feld { display: flex; align-items: center; gap: 3mm; font-size: 9pt; font-weight: 700;
+    letter-spacing: .06em; text-transform: uppercase; }
+  .box { border: .35mm solid #111; border-radius: 1.5mm; height: 9mm; flex: 1; min-width: 32mm; }
+  .linie { border-bottom: .35mm solid #111; height: 9mm; flex: 1; }
+  .tage { display: flex; gap: 2.4mm; }
+  .tag { display: flex; flex-direction: column; align-items: center; gap: .8mm; font-size: 6.5pt; font-weight: 600; }
+  .kreis { width: 5mm; height: 5mm; border: .35mm solid #111; border-radius: 50%; }
+  .zeit { display: grid; grid-template-columns: auto 30mm auto; gap: 2mm 2mm; align-items: center; }
+  .zeit .box { min-width: 0; height: 8mm; }
+  .zeit span { font-size: 9pt; font-weight: 700; letter-spacing: .06em; }
+  .zeit em { font-style: normal; font-size: 8pt; }
+
+  table { width: 100%; border-collapse: collapse; margin-top: 5mm; table-layout: fixed; }
+  th { background: #111; color: #fff; font-size: 9pt; letter-spacing: .06em; text-transform: uppercase;
+    padding: 1.8mm 0; font-weight: 800; }
+  th.uebung { text-align: left; padding-left: 3mm; }
+  col.nr { width: 7mm; }
+  col.uebung { width: 58mm; }
+  td { border: .25mm solid #555; padding: 0; }
+  td.nr { text-align: center; font-size: 9pt; font-weight: 600; color: #444; vertical-align: middle; }
+  td.ue { vertical-align: bottom; padding: 0 2mm 1.2mm; }
+  td.ue .l { border-bottom: .2mm dotted #999; height: 7mm; }
+  td.satz { height: 17mm; position: relative; }
+  td.satz .kg, td.satz .wdh { height: 50%; position: relative; }
+  td.satz .kg { border-bottom: .2mm dashed #aaa; }
+  td.satz .kg::after, td.satz .wdh::after { position: absolute; right: 1.2mm; bottom: .6mm; font-size: 5.5pt; color: #999; }
+  td.satz .kg::after { content: "kg"; }
+  td.satz .wdh::after { content: "Wdh."; }
+  tr.legende td { height: auto; border-color: #555; }
+  tr.legende td.satz { height: 10mm; }
+  tr.legende .kg::after, tr.legende .wdh::after { content: none !important; }
+  tr.legende .kg, tr.legende .wdh { font-size: 6.5pt; color: #666; text-align: center; text-transform: uppercase;
+    letter-spacing: .05em; display: flex; align-items: center; justify-content: center; }
+  tr.legende td.ue { font-size: 8pt; color: #666; vertical-align: middle; padding: 1mm 2mm; line-height: 1.3; }
+
+  .fuss { margin-top: 4mm; display: grid; grid-template-columns: 1fr 44mm; gap: 5mm; height: 40mm; }
+  .notizen { border: .35mm solid #111; border-radius: 1.5mm; padding: 1.5mm 3mm; position: relative;
+    background-image: repeating-linear-gradient(#fff 0 6.8mm, #ccc 6.8mm 7mm); background-origin: content-box; }
+  .notizen b, .check b { font-size: 8pt; letter-spacing: .06em; text-transform: uppercase; background: #fff; }
+  .check { display: flex; flex-direction: column; gap: 3mm; font-size: 9pt; }
+  .check label { display: flex; align-items: center; gap: 2.5mm; }
+  .quadrat { width: 5mm; height: 5mm; border: .35mm solid #111; border-radius: .8mm; flex: none; }
+  .klein { font-size: 6.5pt; color: #666; line-height: 1.35; margin-top: auto; }
+  .hinweis { max-width: 210mm; margin: 6mm auto 0; font: 14px/1.4 system-ui, sans-serif; color: #fff; text-align: center; }
+  .hinweis button { font: inherit; padding: 8px 16px; border-radius: 8px; border: 0; cursor: pointer; }
+</style>
+</head>
+<body>
+<div class="hinweis"><button onclick="print()">Drucken</button> · A4 hochformat, Skalierung 100 %, ohne Kopf- und Fußzeilen</div>
+<div class="blatt">
+  <div class="kopf">
+    <div class="feld">Datum <div class="box" style="max-width:42mm"></div>
+      <div class="tage">
+        <div class="tag"><div class="kreis"></div>MO</div>
+        <div class="tag"><div class="kreis"></div>DI</div>
+        <div class="tag"><div class="kreis"></div>MI</div>
+        <div class="tag"><div class="kreis"></div>DO</div>
+        <div class="tag"><div class="kreis"></div>FR</div>
+        <div class="tag"><div class="kreis"></div>SA</div>
+        <div class="tag"><div class="kreis"></div>SO</div>
+      </div>
+    </div>
+    <div class="zeit" style="grid-row: span 2">
+      <span>START</span><div class="box"></div><em>Uhr</em>
+      <span>ENDE</span><div class="box"></div><em>Uhr</em>
+    </div>
+    <div class="feld">Workout <div class="linie"></div>
+      <span style="font-weight:600;font-size:8pt;letter-spacing:0;text-transform:none">Plan&nbsp;&nbsp;A ○&nbsp; B ○&nbsp; C ○&nbsp; frei ○</span>
+    </div>
+  </div>
+
+  <table>
+    <colgroup><col class="nr"><col class="uebung"><col><col><col><col><col></colgroup>
+    <thead><tr><th></th><th class="uebung">Übung</th><th>Satz 1</th><th>Satz 2</th><th>Satz 3</th><th>Satz 4</th><th>Satz 5</th></tr></thead>
+    <tbody id="rows">
+      <tr class="legende"><td class="nr"></td><td class="ue">Übung eintragen · bei Kurzhanteln kg pro Hand</td>
+        <td class="satz"><div class="kg">Gewicht</div><div class="wdh">Wiederh.</div></td>
+        <td class="satz"></td><td class="satz"></td><td class="satz"></td><td class="satz"></td></tr>
+    </tbody>
+  </table>
+
+  <div class="fuss">
+    <div class="notizen"><b>Notizen · Tagesform · nächstes Mal</b></div>
+    <div class="check">
+      <label><span class="quadrat"></span> Aufgewärmt</label>
+      <label><span class="quadrat"></span> Alle Sätze sauber</label>
+      <label><span class="quadrat"></span> Digital übertragen</label>
+      <div class="klein">Übertragen mit dem Trainingsplaner:<br>cniehaus.github.io/trainingsplaner</div>
+    </div>
+  </div>
+</div>
+<script>
+  const tb = document.getElementById("rows");
+  for (let i = 1; i <= 11; i++) {
+    const tr = document.createElement("tr");
+    tr.innerHTML = `<td class="nr">${i}</td><td class="ue"><div class="l"></div></td>` +
+      `<td class="satz"><div class="kg"></div><div class="wdh"></div></td>`.repeat(5);
+    tb.append(tr);
+  }
+</script>
+</body>
+</html>
