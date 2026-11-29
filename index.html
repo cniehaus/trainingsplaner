@@ -43,6 +43,20 @@
   .ex .meta { font-size: .85rem; color: var(--muted); }
   .ex .tag { display: inline-block; font-size: .75rem; background: var(--chip); border-radius: 6px;
     padding: 1px 6px; margin-right: 6px; color: var(--text); }
+  .ex { flex-direction: column; gap: 6px; }
+  .ex .head { display: flex; gap: 10px; align-items: flex-start; width: 100%; }
+  .ex .head .name { flex: 1; min-width: 0; }
+  .werte { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; width: 100%; }
+  .ex .ziel { font-size: .9rem; margin-top: 2px; }
+  .werte { flex-wrap: nowrap; gap: 6px; }
+  .werte label { flex: 1 1 0; min-width: 0; }
+  .werte label.kg { flex: 0 0 64px; }
+  .werte label { font-size: .75rem; white-space: nowrap; overflow: hidden; text-overflow: clip; }
+  .werte input::placeholder { font-size: .8rem; }
+  .werte input { padding: 8px 2px; display: block; }
+  .werte > button { flex: 0 0 auto; }
+  .werte input { padding: 8px; text-align: center; }
+  .werte .sep { width: 1px; align-self: stretch; background: var(--line); margin: 0 2px; }
   .ex .tools { display: flex; gap: 4px; }
   .ex .tools button { padding: 6px 9px; border-radius: 8px; line-height: 1; }
   .ex .tools .rm { color: var(--danger); }
@@ -52,6 +66,7 @@
     border-top: 1px solid var(--line); padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); }
   .bar .inner { max-width: 680px; margin: 0 auto; display: flex; gap: 8px; }
   .bar button { flex: 1; }
+  .bar #neu { flex: 0 0 auto; }
   details { margin-top: 16px; }
   summary { cursor: pointer; color: var(--muted); }
   textarea { width: 100%; height: 320px; margin-top: 8px; font: 12px/1.4 ui-monospace, Menlo, monospace;
@@ -76,6 +91,9 @@
       <select id="plan"><option>A</option><option>B</option><option>C</option><option>frei</option></select>
     </label>
     <label class="full">Notizname <input id="name" autocomplete="off"></label>
+    <label>Dauer (min) <input id="dauer" inputmode="numeric" autocomplete="off"></label>
+    <label style="display:flex;align-items:center;gap:8px;padding-top:22px">
+      <input type="checkbox" id="fertig" style="width:auto;margin:0"> abgeschlossen</label>
   </div>
 
   <h2>Übungen</h2>
@@ -99,7 +117,8 @@
 </main>
 
 <div class="bar"><div class="inner">
-  <button id="copy">Markdown kopieren</button>
+  <button id="neu" title="Neue Einheit">Neu</button>
+  <button id="copy">Kopieren</button>
   <button id="open" class="primary">In Obsidian anlegen</button>
 </div></div>
 <div class="toast" id="toast"></div>
@@ -125,10 +144,17 @@ function heute() {
 
 function eintrag(key, over = {}) {
   const e = EX[key];
-  return { key, ziel: over.ziel ?? e.ziel, aufbau: over.aufbau ?? e.aufbau, haupt: !!over.haupt };
+  const ziel = over.ziel ?? e.ziel;
+  const n = parseInt(ziel, 10) || 3;
+  return { key, ziel, aufbau: over.aufbau ?? e.aufbau, haupt: !!over.haupt, kg: "", saetze: Array(n).fill("") };
 }
 
-function ladeVorlage(v) {
+function hatWerte() {
+  return auswahl.some(a => a.kg || a.saetze.some(Boolean));
+}
+
+function ladeVorlage(v, frage = true) {
+  if (frage && hatWerte() && !confirm("Eingetragene Werte verwerfen und Vorlage laden?")) return;
   vorlage = v;
   if (D.plaene[v]) {
     auswahl = D.plaene[v].uebungen.map(it => eintrag(it.key, it));
@@ -158,14 +184,32 @@ function standardName() {
   return `${$("datum").value} ${teil}`;
 }
 
+function zahl(v) {
+  return String(v).trim().replace(",", ".");
+}
+
+function istHalten(a) { return /Sek/.test(a.ziel); }
+
+function wdh(a) {
+  const s = a.saetze.map(x => String(x).trim()).filter(Boolean)
+    .map(x => istHalten(a) && /^\d+$/.test(x) ? x + "s" : x);
+  return s.join("/");
+}
+
+function yamlStr(v) {
+  return /^[\w./@-]+$/.test(v) && !/^\d+(\.\d+)?$/.test(v) ? v : JSON.stringify(v);
+}
+
 function markdown() {
-  const fm = ["---", `created: ${$("datum").value}`, `plan: ${$("plan").value}`, "abgeschlossen: false",
-              "dauer_min:", "tags:", "  - training"];
+  const fm = ["---", `created: ${$("datum").value}`, `plan: ${$("plan").value}`,
+              `abgeschlossen: ${$("fertig").checked}`, `dauer_min:${zahl($("dauer").value) ? " " + zahl($("dauer").value) : ""}`,
+              "tags:", "  - training"];
   const rows = ["| Übung | Gerät | Ziel | Start / Aufbau | Eigenschaften |", "|---|---|---|---|---|"];
   for (const a of auswahl) {
     const e = EX[a.key];
-    if (e.kg) fm.push(`${a.key}_kg:`);
-    fm.push(`${a.key}_wdh:`);
+    if (e.kg) fm.push(`${a.key}_kg:${zahl(a.kg) ? " " + zahl(a.kg) : ""}`);
+    const w = wdh(a);
+    fm.push(`${a.key}_wdh:${w ? " " + yamlStr(w) : ""}`);
     const props = (e.kg ? `\`${a.key}_kg\` · ` : "") + `\`${a.key}_wdh\``;
     const n = a.haupt ? `**${e.name}**` : e.name;
     rows.push(`| ${n} | ${e.geraet} | ${a.ziel} | ${a.aufbau} | ${props} |`);
@@ -215,8 +259,10 @@ function render() {
     const e = EX[a.key];
     const card = document.createElement("div");
     card.className = "ex";
-    const body = document.createElement("div");
-    body.className = "body";
+    const head = document.createElement("div");
+    head.className = "head";
+    const nameBox = document.createElement("div");
+    nameBox.className = "body";
     const n = document.createElement("div");
     n.className = "name" + (a.haupt ? " haupt" : "");
     n.textContent = e.name;
@@ -225,8 +271,13 @@ function render() {
     const tag = document.createElement("span");
     tag.className = "tag";
     tag.textContent = e.gruppe;
-    m.append(tag, [a.ziel, e.geraet, a.aufbau].filter(Boolean).join(" · "));
-    body.append(n, m);
+    m.append(tag, [e.geraet, a.aufbau].filter(Boolean).join(" · "));
+    const ziel = document.createElement("div");
+    ziel.className = "ziel";
+    const zb = document.createElement("b");
+    zb.textContent = a.ziel;
+    ziel.append("Ziel: ", zb);
+    nameBox.append(n, ziel, m);
     const tools = document.createElement("div");
     tools.className = "tools";
     const mk = (txt, title, fn, cls) => {
@@ -241,7 +292,33 @@ function render() {
       mk("↓", "Nach unten", () => { if (i < auswahl.length - 1) { [auswahl[i + 1], auswahl[i]] = [auswahl[i], auswahl[i + 1]]; render(); } }),
       mk("✕", "Entfernen", () => { auswahl.splice(i, 1); render(); }, "rm")
     );
-    card.append(body, tools);
+    head.append(nameBox, tools);
+
+    const werte = document.createElement("div");
+    werte.className = "werte";
+    const feld = (label, wert, mode, ph, cls, onIn) => {
+      const l = document.createElement("label");
+      if (cls) l.className = cls;
+      const inp = document.createElement("input");
+      inp.value = wert; inp.inputMode = mode; inp.placeholder = ph; inp.autocomplete = "off";
+      inp.setAttribute("aria-label", `${e.name}: ${label}`);
+      inp.oninput = () => { onIn(inp.value); aktualisiere(); };
+      l.append(label, inp);
+      return l;
+    };
+    if (e.kg) {
+      werte.append(feld("kg", a.kg, "decimal", "kg", "kg", v => { a.kg = v; }));
+      const sep = document.createElement("div"); sep.className = "sep"; werte.append(sep);
+    }
+    const ph = istHalten(a) ? "Sek" : "Wdh";
+    a.saetze.forEach((v, j) => {
+      werte.append(feld(`Satz ${j + 1}`, v, "numeric", ph, "", x => { a.saetze[j] = x; }));
+      werte.lastChild.firstChild.textContent = `${j + 1}. Satz`;
+    });
+    const plus = mk("+", "Satz hinzufügen", () => { a.saetze.push(""); render(); });
+    plus.style.marginBottom = "2px";
+    werte.append(plus);
+    card.append(head, werte);
     li.append(card);
   });
 
@@ -261,8 +338,20 @@ function render() {
     add.append(sel);
   }
 
+  aktualisiere();
+}
+
+function aktualisiere() {
   if (!nameManuell) $("name").value = standardName();
   $("md").value = markdown();
+  store.set("entwurf", JSON.stringify({ auswahl, vorlage, nameManuell, name: $("name").value,
+    datum: $("datum").value, plan: $("plan").value, dauer: $("dauer").value, fertig: $("fertig").checked }));
+}
+
+function neu() {
+  store.set("entwurf", "");
+  $("datum").value = heute(); $("dauer").value = ""; $("fertig").checked = false;
+  ladeVorlage("A", false);
 }
 
 function toast(t) {
@@ -276,8 +365,10 @@ $("datum").value = heute();
 $("vault").value = store.get("vault", "obsidian");
 $("ordner").value = store.get("ordner", "privat/Sport/Einheiten");
 $("datum").onchange = render;
+$("dauer").oninput = aktualisiere;
+$("fertig").onchange = aktualisiere;
 $("plan").onchange = render;
-$("name").oninput = () => { nameManuell = true; };
+$("name").oninput = () => { nameManuell = true; aktualisiere(); };
 $("vault").onchange = () => store.set("vault", $("vault").value.trim());
 $("ordner").onchange = () => store.set("ordner", $("ordner").value.trim());
 
@@ -294,8 +385,21 @@ $("open").onclick = () => {
     "&content=" + encodeURIComponent(markdown());
   location.href = url;
 };
+$("neu").onclick = () => { if (!hatWerte() || confirm("Entwurf verwerfen und neu beginnen?")) neu(); };
 
-ladeVorlage("A");
+(function start() {
+  let e = null;
+  try { e = JSON.parse(store.get("entwurf", "") || "null"); } catch {}
+  if (e && Array.isArray(e.auswahl) && e.auswahl.every(a => EX[a.key] && Array.isArray(a.saetze))) {
+    auswahl = e.auswahl; vorlage = e.vorlage; nameManuell = !!e.nameManuell;
+    $("datum").value = e.datum || heute(); $("plan").value = e.plan || "frei";
+    $("dauer").value = e.dauer || ""; $("fertig").checked = !!e.fertig;
+    if (nameManuell) $("name").value = e.name || "";
+    render();
+  } else {
+    neu();
+  }
+})();
 </script>
 </body>
 </html>
