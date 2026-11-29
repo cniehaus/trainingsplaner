@@ -1,0 +1,301 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trainingsplaner</title>
+<style>
+  :root {
+    --bg: #f6f5f2; --card: #ffffff; --text: #1d1d1f; --muted: #6b6b70; --line: #e2e0db;
+    --accent: #2f6f4f; --accent-text: #ffffff; --chip: #ecebe6; --danger: #a33;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #161617; --card: #222224; --text: #f1f1f2; --muted: #a0a0a6; --line: #333336;
+      --accent: #5fb38a; --accent-text: #0d1f16; --chip: #2d2d30; --danger: #e07a7a;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+    font: 16px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 680px; margin: 0 auto; padding: 16px 16px 120px; }
+  h1 { font-size: 1.4rem; margin: 8px 0 16px; }
+  h2 { font-size: 1rem; margin: 24px 0 8px; color: var(--muted); font-weight: 600;
+    text-transform: uppercase; letter-spacing: .04em; }
+  .presets { display: flex; flex-wrap: wrap; gap: 8px; }
+  .presets button { flex: 1 1 auto; }
+  button, select, input { font: inherit; color: inherit; }
+  button { border: 1px solid var(--line); background: var(--card); border-radius: 10px;
+    padding: 10px 14px; cursor: pointer; }
+  button.active { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+  button.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent);
+    font-weight: 600; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  label { display: block; font-size: .85rem; color: var(--muted); }
+  input, select { width: 100%; margin-top: 4px; padding: 10px; border: 1px solid var(--line);
+    border-radius: 10px; background: var(--card); }
+  .full { grid-column: 1 / -1; }
+  .ex { background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+    padding: 10px 12px; margin-bottom: 8px; display: flex; gap: 10px; align-items: flex-start; }
+  .ex .body { flex: 1; min-width: 0; }
+  .ex .name { font-weight: 500; }
+  .ex .name.haupt { font-weight: 700; }
+  .ex .meta { font-size: .85rem; color: var(--muted); }
+  .ex .tag { display: inline-block; font-size: .75rem; background: var(--chip); border-radius: 6px;
+    padding: 1px 6px; margin-right: 6px; color: var(--text); }
+  .ex .tools { display: flex; gap: 4px; }
+  .ex .tools button { padding: 6px 9px; border-radius: 8px; line-height: 1; }
+  .ex .tools .rm { color: var(--danger); }
+  .add { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .empty { color: var(--muted); font-style: italic; padding: 8px 0; }
+  .bar { position: fixed; left: 0; right: 0; bottom: 0; background: var(--bg);
+    border-top: 1px solid var(--line); padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); }
+  .bar .inner { max-width: 680px; margin: 0 auto; display: flex; gap: 8px; }
+  .bar button { flex: 1; }
+  details { margin-top: 16px; }
+  summary { cursor: pointer; color: var(--muted); }
+  textarea { width: 100%; height: 320px; margin-top: 8px; font: 12px/1.4 ui-monospace, Menlo, monospace;
+    background: var(--card); color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 10px; }
+  .toast { position: fixed; left: 50%; bottom: 90px; transform: translateX(-50%); background: var(--text);
+    color: var(--bg); padding: 8px 14px; border-radius: 8px; opacity: 0; transition: opacity .2s; pointer-events: none; }
+  .toast.show { opacity: 1; }
+  @media (max-width: 420px) { .grid, .add { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Trainingsplaner</h1>
+
+  <h2>Vorlage</h2>
+  <div class="presets" id="presets"></div>
+
+  <h2>Einheit</h2>
+  <div class="grid">
+    <label>Datum <input type="date" id="datum"></label>
+    <label>Plan
+      <select id="plan"><option>A</option><option>B</option><option>C</option><option>frei</option></select>
+    </label>
+    <label class="full">Notizname <input id="name" autocomplete="off"></label>
+  </div>
+
+  <h2>Übungen</h2>
+  <div id="liste"></div>
+
+  <h2>Übung hinzufügen</h2>
+  <div class="add" id="add"></div>
+
+  <details>
+    <summary>Markdown-Vorschau</summary>
+    <textarea id="md" readonly></textarea>
+  </details>
+
+  <details>
+    <summary>Einstellungen</summary>
+    <div class="grid" style="margin-top:8px">
+      <label>Vault-Name <input id="vault" autocomplete="off"></label>
+      <label>Ordner <input id="ordner" autocomplete="off"></label>
+    </div>
+  </details>
+</main>
+
+<div class="bar"><div class="inner">
+  <button id="copy">Markdown kopieren</button>
+  <button id="open" class="primary">In Obsidian anlegen</button>
+</div></div>
+<div class="toast" id="toast"></div>
+
+<script src="uebungen.js"></script>
+<script>
+const D = window.UEBUNGEN;
+const EX = Object.fromEntries(D.uebungen.map(e => [e.key, e]));
+const $ = id => document.getElementById(id);
+const store = {
+  get(k, d) { try { return localStorage.getItem(k) ?? d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch {} }
+};
+
+let auswahl = [];          // [{key, ziel, aufbau, haupt}]
+let vorlage = null;        // "A" | "B" | "C" | Gruppenname | "leer"
+let nameManuell = false;
+
+function heute() {
+  const d = new Date();
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+}
+
+function eintrag(key, over = {}) {
+  const e = EX[key];
+  return { key, ziel: over.ziel ?? e.ziel, aufbau: over.aufbau ?? e.aufbau, haupt: !!over.haupt };
+}
+
+function ladeVorlage(v) {
+  vorlage = v;
+  if (D.plaene[v]) {
+    auswahl = D.plaene[v].uebungen.map(it => eintrag(it.key, it));
+    $("plan").value = v;
+  } else if (D.gruppen.includes(v)) {
+    auswahl = D.uebungen.filter(e => e.gruppe === v).map(e => eintrag(e.key));
+    $("plan").value = "frei";
+  } else {
+    auswahl = [];
+    $("plan").value = "frei";
+  }
+  nameManuell = false;
+  render();
+}
+
+function titel() {
+  const p = $("plan").value;
+  if (D.plaene[p]) return `Training ${p} · ${D.plaene[p].titel}`;
+  const gr = D.gruppen.filter(g => auswahl.some(a => EX[a.key].gruppe === g));
+  return "Training · " + (gr.length ? gr.join(", ") : "frei");
+}
+
+function standardName() {
+  const p = $("plan").value;
+  const gr = D.gruppen.filter(g => auswahl.some(a => EX[a.key].gruppe === g));
+  const teil = D.plaene[p] ? p : (gr.length === 1 ? gr[0] : "frei");
+  return `${$("datum").value} ${teil}`;
+}
+
+function markdown() {
+  const fm = ["---", `created: ${$("datum").value}`, `plan: ${$("plan").value}`, "abgeschlossen: false",
+              "dauer_min:", "tags:", "  - training"];
+  const rows = ["| Übung | Gerät | Ziel | Start / Aufbau | Eigenschaften |", "|---|---|---|---|---|"];
+  for (const a of auswahl) {
+    const e = EX[a.key];
+    if (e.kg) fm.push(`${a.key}_kg:`);
+    fm.push(`${a.key}_wdh:`);
+    const props = (e.kg ? `\`${a.key}_kg\` · ` : "") + `\`${a.key}_wdh\``;
+    const n = a.haupt ? `**${e.name}**` : e.name;
+    rows.push(`| ${n} | ${e.geraet} | ${a.ziel} | ${a.aufbau} | ${props} |`);
+  }
+  fm.push("---");
+  const intro = auswahl.some(a => a.haupt) ? "Hauptübungen sind fett. " : "";
+  let body = `# ${titel()}\n\n[[Dashboards/Sport|Zum Dashboard]]\n\n${intro}` +
+`Alles wird in den **Eigenschaften** oben eingetragen, die Tabelle ist nur die Übersicht.
+
+- \`…_kg\`: Last als Zahl mit Punkt (\`28.7\`). Kurzhanteln pro Hand, Langhantel inklusive Stange, Körpergewicht \`0\`.
+- \`…_wdh\`: Wiederholungen je Satz mit \`/\` getrennt, z. B. \`10/10/9\`, \`L10/R9\` oder bei Halteübungen \`30s/25s\`. Abweichende Last: \`10@16/8\`.
+- Nicht gemachte Übungen und nicht genutzte Alternativen leer lassen – leer heißt „nicht gemacht“.
+
+${rows.join("\n")}
+
+## Notizen
+
+- Tagesform und Anstrengung
+- Anpassung fürs nächste Mal
+`;
+  for (const a of auswahl) if (D.hinweise[a.key]) body += `\n${D.hinweise[a.key]}\n`;
+  return fm.join("\n") + "\n" + body;
+}
+
+function render() {
+  // Vorlagen-Buttons
+  const pr = $("presets");
+  pr.replaceChildren();
+  for (const v of [...Object.keys(D.plaene), ...D.gruppen, "leer"]) {
+    const b = document.createElement("button");
+    b.textContent = D.plaene[v] ? `${v} · ${D.plaene[v].titel}` : v === "leer" ? "Leer" : v;
+    if (v === vorlage) b.className = "active";
+    b.onclick = () => ladeVorlage(v);
+    pr.append(b);
+  }
+
+  // Ausgewählte Übungen
+  const li = $("liste");
+  li.replaceChildren();
+  if (!auswahl.length) {
+    const p = document.createElement("div");
+    p.className = "empty";
+    p.textContent = "Noch keine Übungen ausgewählt.";
+    li.append(p);
+  }
+  auswahl.forEach((a, i) => {
+    const e = EX[a.key];
+    const card = document.createElement("div");
+    card.className = "ex";
+    const body = document.createElement("div");
+    body.className = "body";
+    const n = document.createElement("div");
+    n.className = "name" + (a.haupt ? " haupt" : "");
+    n.textContent = e.name;
+    const m = document.createElement("div");
+    m.className = "meta";
+    const tag = document.createElement("span");
+    tag.className = "tag";
+    tag.textContent = e.gruppe;
+    m.append(tag, [a.ziel, e.geraet, a.aufbau].filter(Boolean).join(" · "));
+    body.append(n, m);
+    const tools = document.createElement("div");
+    tools.className = "tools";
+    const mk = (txt, title, fn, cls) => {
+      const b = document.createElement("button");
+      b.textContent = txt; b.title = title; b.setAttribute("aria-label", title);
+      if (cls) b.className = cls;
+      b.onclick = fn;
+      return b;
+    };
+    tools.append(
+      mk("↑", "Nach oben", () => { if (i > 0) { [auswahl[i - 1], auswahl[i]] = [auswahl[i], auswahl[i - 1]]; render(); } }),
+      mk("↓", "Nach unten", () => { if (i < auswahl.length - 1) { [auswahl[i + 1], auswahl[i]] = [auswahl[i], auswahl[i + 1]]; render(); } }),
+      mk("✕", "Entfernen", () => { auswahl.splice(i, 1); render(); }, "rm")
+    );
+    card.append(body, tools);
+    li.append(card);
+  });
+
+  // Hinzufügen je Gruppe
+  const add = $("add");
+  add.replaceChildren();
+  for (const g of D.gruppen) {
+    const sel = document.createElement("select");
+    sel.setAttribute("aria-label", `${g}: Übung hinzufügen`);
+    const first = new Option(`＋ ${g} …`, "");
+    sel.append(first);
+    for (const e of D.uebungen.filter(e => e.gruppe === g && !auswahl.some(a => a.key === e.key))) {
+      sel.append(new Option(`${e.name} (${e.ziel})`, e.key));
+    }
+    sel.disabled = sel.options.length === 1;
+    sel.onchange = () => { if (sel.value) { auswahl.push(eintrag(sel.value)); render(); } };
+    add.append(sel);
+  }
+
+  if (!nameManuell) $("name").value = standardName();
+  $("md").value = markdown();
+}
+
+function toast(t) {
+  const el = $("toast");
+  el.textContent = t;
+  el.classList.add("show");
+  setTimeout(() => el.classList.remove("show"), 1800);
+}
+
+$("datum").value = heute();
+$("vault").value = store.get("vault", "obsidian");
+$("ordner").value = store.get("ordner", "privat/Sport/Einheiten");
+$("datum").onchange = render;
+$("plan").onchange = render;
+$("name").oninput = () => { nameManuell = true; };
+$("vault").onchange = () => store.set("vault", $("vault").value.trim());
+$("ordner").onchange = () => store.set("ordner", $("ordner").value.trim());
+
+$("copy").onclick = async () => {
+  try { await navigator.clipboard.writeText(markdown()); toast("Markdown kopiert"); }
+  catch { $("md").closest("details").open = true; $("md").select(); toast("Bitte manuell kopieren"); }
+};
+$("open").onclick = () => {
+  if (!auswahl.length) { toast("Erst Übungen auswählen"); return; }
+  const name = $("name").value.trim().replace(/[\\/:*?"<>|#^[\]]/g, "-") || standardName();
+  const ordner = $("ordner").value.trim().replace(/^\/+|\/+$/g, "");
+  const url = "obsidian://new?vault=" + encodeURIComponent($("vault").value.trim()) +
+    "&file=" + encodeURIComponent((ordner ? ordner + "/" : "") + name) +
+    "&content=" + encodeURIComponent(markdown());
+  location.href = url;
+};
+
+ladeVorlage("A");
+</script>
+</body>
+</html>
