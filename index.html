@@ -207,14 +207,26 @@ function markdown() {
               `abgeschlossen: ${$("fertig").checked}`, `dauer_min:${zahl($("dauer").value) ? " " + zahl($("dauer").value) : ""}`,
               "tags:", "  - training"];
   const rows = ["| Übung | Gerät | Ziel | Start / Aufbau | Eigenschaften |", "|---|---|---|---|---|"];
-  for (const a of auswahl) {
-    const e = EX[a.key];
-    if (e.kg) fm.push(`${a.key}_kg:${zahl(a.kg) ? " " + zahl(a.kg) : ""}`);
-    const w = wdh(a);
-    fm.push(`${a.key}_wdh:${w ? " " + yamlStr(w) : ""}`);
-    const props = (e.kg ? `\`${a.key}_kg\` · ` : "") + `\`${a.key}_wdh\``;
-    const n = a.haupt ? `**${e.name}**` : e.name;
-    rows.push(`| ${n} | ${e.geraet} | ${a.ziel} | ${a.aufbau} | ${props} |`);
+  // Mehrfach gewählte Übungen teilen sich ein Property-Paar: Sätze werden angehängt,
+  // abweichende Last je Satz als „Wdh@kg“ markiert.
+  const keys = [...new Set(auswahl.map(a => a.key))];
+  for (const key of keys) {
+    const e = EX[key];
+    const runden = auswahl.filter(a => a.key === key);
+    const a = runden[0];
+    const basisKg = zahl(runden.find(r => zahl(r.kg))?.kg ?? "");
+    const saetze = runden.flatMap(r => {
+      const w = wdh(r);
+      if (!w) return [];
+      const kg = zahl(r.kg);
+      return w.split("/").map(x => kg && kg !== basisKg ? `${x}@${kg}` : x);
+    });
+    if (e.kg) fm.push(`${key}_kg:${basisKg ? " " + basisKg : ""}`);
+    const w = saetze.join("/");
+    fm.push(`${key}_wdh:${w ? " " + yamlStr(w) : ""}`);
+    const props = (e.kg ? `\`${key}_kg\` · ` : "") + `\`${key}_wdh\``;
+    const n = (runden.some(r => r.haupt) ? `**${e.name}**` : e.name) + (runden.length > 1 ? ` (${runden.length} Runden)` : "");
+    rows.push(`| ${n} | ${e.geraet} | ${runden.map(r => r.ziel).join(" + ")} | ${a.aufbau} | ${props} |`);
   }
   fm.push("---");
   const intro = auswahl.some(a => a.haupt) ? "Hauptübungen sind fett. " : "";
@@ -273,7 +285,15 @@ function render() {
     const tag = document.createElement("span");
     tag.className = "tag";
     tag.textContent = e.gruppe;
-    m.append(tag, [e.geraet, a.aufbau].filter(Boolean).join(" · "));
+    m.append(tag);
+    const runde = auswahl.slice(0, i + 1).filter(x => x.key === a.key).length;
+    if (runde > 1) {
+      const rt = document.createElement("span");
+      rt.className = "tag";
+      rt.textContent = `${runde}. Runde`;
+      m.append(rt);
+    }
+    m.append([e.geraet, a.aufbau].filter(Boolean).join(" · "));
     const ziel = document.createElement("div");
     ziel.className = "ziel";
     const zb = document.createElement("b");
@@ -341,8 +361,9 @@ function render() {
     sel.setAttribute("aria-label", `${g}: Übung hinzufügen`);
     const first = new Option(`＋ ${g} …`, "");
     sel.append(first);
-    for (const e of D.uebungen.filter(e => e.gruppe === g && !auswahl.some(a => a.key === e.key))) {
-      sel.append(new Option(`${e.name} (${e.ziel})`, e.key));
+    for (const e of D.uebungen.filter(e => e.gruppe === g)) {
+      const schon = auswahl.some(a => a.key === e.key);
+      sel.append(new Option(`${schon ? "↻ " : ""}${e.name} (${e.ziel})${schon ? " – noch eine Runde" : ""}`, e.key));
     }
     sel.disabled = sel.options.length === 1;
     sel.onchange = () => { if (sel.value) { auswahl.push(eintrag(sel.value)); render(); } };
